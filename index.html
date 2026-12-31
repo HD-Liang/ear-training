@@ -458,11 +458,31 @@ let ctx = null, master = null, group = null, timers = [], lastSchedule = [], loa
 const samples = {};                                      // MIDI note -> {buffer, offset}
 function initAudio() {
   if (loading) return loading;
+  openAudio();
+  return loading = Promise.all(Object.keys(PIANO).map(loadSample));
+}
+/* iPhone and iPad stop the sound when the user switches to another app or locks the screen. Afterwards the state is
+   "interrupted", or even "running" without any sound, and resume() does not reliably help. So after every absence the
+   next playing opens a new sound output. It must be opened by a tap, not when the page comes back. The decoded piano
+   notes do not belong to the old output and are used again. */
+let away = false;
+function wakeAudio() {
+  if (away || (ctx.state !== "running" && ctx.state !== "suspended")) {
+    const old = ctx;
+    openAudio();
+    setTimeout(() => { if (old.state !== "closed") old.close().catch(() => {}); }, 400);   // after the fade of stopSound
+  }
+  if (ctx.state === "suspended") ctx.resume();
+  // Sound that claims to run but stands still: open a new output at the next tap.
+  const c = ctx, t = c.currentTime;
+  setTimeout(() => { if (c === ctx && c.currentTime === t) away = true; }, 1000);
+}
+function openAudio() {
+  away = false;
   ctx = new (window.AudioContext || window.webkitAudioContext)();
   master = ctx.createGain();
   master.connect(pianoTone(ctx));
   master.gain.value = LOUDNESS;
-  return loading = Promise.all(Object.keys(PIANO).map(loadSample));
 }
 /* Shapes the close, dry recordings into a polished studio grand: tone, stereo width, hall, limiter.
    Returns the input node. */
@@ -539,7 +559,7 @@ const panFor = n => Math.max(-0.6, Math.min(0.6, (n - 64) / 40));
 /* events: {t, notes, end?, pair?} in seconds; labels: {t, fn} */
 function play(events, labels) {
   stopSound();
-  if (ctx.state === "suspended") ctx.resume();
+  wakeAudio();
   group = ctx.createGain(); group.connect(master);
   const t0 = ctx.currentTime + 0.12;
   lastSchedule = events;
@@ -1207,6 +1227,8 @@ document.querySelectorAll("#quick button").forEach(b => {
     selected = new Set(ITEMS.filter(i => p === "all" || TYPES[i.type].iv.length === +p).map(i => i.id)); selectionChanged();
   };
 });
+document.addEventListener("visibilitychange", () => { if (document.hidden) away = true; });   // see wakeAudio
+window.addEventListener("pagehide", () => { away = true; });
 kindBoxes.forEach(b => { b.onchange = selectionChanged; });
 /* The language choice changes everything the app shows and is remembered. */
 const STORE_LANG = "chordEarTraining.language", langBoxes = [...document.querySelectorAll("input[name=lang]")];
