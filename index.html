@@ -20,7 +20,6 @@
   button.main { background:var(--accent); border-color:var(--accent); color:var(--onaccent); }
   button:focus-visible, input:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
   input[type=text] { font:inherit; font-size:20px; flex:1 1 200px; min-width:0; padding:8px 12px; border:1px solid var(--line); border-radius:7px; background:var(--bg); color:var(--ink); }
-  #stage { min-height:26px; }
   #preview { min-height:26px; margin:8px 0 0; }
   #result { font-size:20px; font-weight:600; margin:0 0 4px; }
   .good { color:var(--good); } .bad { color:var(--bad); }
@@ -48,6 +47,31 @@
   #kinds { border:1px solid var(--line); border-radius:9px; margin:0 0 16px; padding:8px 14px 10px; }
   #kinds legend { color:var(--dim); font-size:15px; padding:0 4px; }
   #kinds label { display:inline-block; padding:4px 18px 4px 0; }
+  #score.clock { font-size:52px; line-height:1.1; font-weight:700; font-variant-numeric:tabular-nums; }
+  #score.clock.late { color:#e02020; }
+  #rights { display:flex; align-items:center; gap:14px; margin-top:16px; min-height:44px; color:var(--good); }
+  #rights b { font-size:34px; line-height:1; } #rights span { display:flex; flex-wrap:wrap; gap:4px; }
+  #rights svg { width:28px; height:28px; overflow:visible; fill:none; stroke:currentColor; stroke-width:4; stroke-linecap:round; stroke-linejoin:round; animation:right .35s ease-out; }
+  #rights svg.miss { color:#e02020; }
+  @keyframes right { 0% { transform:scale(0); } 60% { transform:scale(1.5); } 100% { transform:none; } }
+  #timerBox { display:flex; width:fit-content; align-items:center; gap:10px; margin:0 0 14px; cursor:pointer; }
+  #timer { appearance:none; -webkit-appearance:none; width:50px; height:28px; margin:0; border-radius:14px; background:var(--dim); position:relative; cursor:pointer; transition:background .2s; }
+  #timer::before { content:""; position:absolute; left:3px; top:3px; width:22px; height:22px; border-radius:50%; background:#fff; transition:transform .2s; }
+  #timer:checked { background:var(--accent); } #timer:checked::before { transform:translateX(22px); }
+  .trophy small { font-size:15px; font-weight:400; color:var(--dim); } #bests { display:flex; gap:20px; white-space:nowrap; }
+  .trophy { font-size:26px; font-weight:700; line-height:1.2; }
+  .trophy.new { width:fit-content; color:var(--good); animation:right .6s ease-out; }
+  #splash { position:fixed; inset:0; overflow:hidden; pointer-events:none; z-index:10; display:grid; place-items:center; background:color-mix(in srgb, var(--bg) 85%, transparent); animation:splashOut .5s ease-in 2.5s forwards; }
+  #splash > * { grid-area:1 / 1; }
+  #splash .clef { height:min(56vh, 105vw, 440px); fill:var(--ink); overflow:visible; animation:splat .6s cubic-bezier(.2,1.7,.4,1) both; }
+  #splash b { color:var(--good); font-size:min(32vh, 50vw, 250px); line-height:1; font-variant-numeric:tabular-nums; -webkit-text-stroke:.1em var(--bg); paint-order:stroke fill; animation:splat .55s cubic-bezier(.2,1.7,.4,1) .15s both; }
+  @keyframes splat { from { transform:scale(0) rotate(-25deg); } to { transform:none; } }
+  @keyframes splashOut { to { opacity:0; } }
+  #strikes { display:flex; justify-content:center; gap:20px; margin-top:16px; }
+  #strikes svg { width:56px; height:56px; overflow:visible; fill:transparent; stroke:var(--dim); stroke-width:1.2; stroke-linejoin:round; }
+  #strikes svg.hit { fill:#e02020; stroke:#e02020; animation:strike .55s ease-out; }
+  @keyframes strike { 0% { transform:scale(.3) rotate(-60deg); } 45% { transform:scale(1.5) rotate(12deg); } 65% { transform:scale(.9) rotate(-8deg); } 82% { transform:scale(1.1) rotate(4deg); } 100% { transform:none; } }
+  @media (prefers-reduced-motion: reduce) { #strikes svg.hit, #rights svg, .trophy.new, #splash > * { animation:none; } }
   #langs { margin:0; font-size:15px; } #langs span { padding:4px 12px; }
   .toggle input { position:absolute; opacity:0; }
   .toggle span { display:block; padding:8px 20px; border-radius:7px; cursor:pointer; }
@@ -82,11 +106,13 @@
       <div class="toggle" role="radiogroup" data-aria="version">
         <label><input type="radio" name="mode" value="practice" checked><span data-t="practice"></span></label>
         <label><input type="radio" name="mode" value="test"><span data-t="test"></span></label>
+        <label><input type="radio" name="mode" value="survival"><span data-t="survival"></span></label>
       </div>
-      <div class="row"><button class="main" id="start" type="button"></button><span id="testNote" class="dim"></span></div>
+      <label id="timerBox" hidden><input type="checkbox" id="timer" role="switch" checked><span data-t="timer"></span></label>
+      <div class="row"><button class="main" id="start" type="button"></button><span id="testNote" class="dim"></span><span id="bests"><span id="bestTimed" class="trophy" role="img" hidden></span><span id="bestEndless" class="trophy" role="img" hidden></span></span></div>
       <p id="startNote" class="bad" role="status"></p>
     </div>
-    <div class="card">
+    <div class="card" id="playListCard">
       <h2 data-t="playList"></h2>
       <div class="row" id="quick">
         <button type="button" data-pick="all" data-t="selectAll"></button>
@@ -101,8 +127,9 @@
 
   <section id="quiz" hidden>
     <div class="row between"><span id="score"></span><button id="quit" type="button"></button></div>
+    <div id="strikes" role="img" hidden><svg viewBox="0 0 24 24"><path d="M5 2 12 9 19 2 22 5 15 12 22 19 19 22 12 15 5 22 2 19 9 12 2 5Z"/></svg><svg viewBox="0 0 24 24"><path d="M5 2 12 9 19 2 22 5 15 12 22 19 19 22 12 15 5 22 2 19 9 12 2 5Z"/></svg><svg viewBox="0 0 24 24"><path d="M5 2 12 9 19 2 22 5 15 12 22 19 19 22 12 15 5 22 2 19 9 12 2 5Z"/></svg></div>
+    <div id="rights" role="img" hidden><b></b><span></span></div>
     <div class="card">
-      <p id="stage" class="dim" aria-live="polite"></p>
       <form id="form">
         <div class="row">
           <input type="text" id="answer" data-aria="yourAnswer" data-hint="typeAnswer" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -125,15 +152,16 @@
         </div>
       </div>
     </div>
-    <details class="card" open><summary data-t="inPlayList"></summary><p id="reminder"></p></details>
+    <details class="card" id="reminderCard" open><summary data-t="inPlayList"></summary><p id="reminder"></p></details>
   </section>
 
   <section id="results" hidden>
     <div class="card">
-      <h2 data-t="testResult"></h2>
+      <h2 id="resultTitle"></h2>
       <p id="total"></p>
+      <p id="best" class="trophy" role="img" hidden></p>
       <div class="scroll"><table id="resultTable"></table></div>
-      <div class="row"><button class="main" id="newTest" type="button" data-t="newTest"></button><button id="back" type="button" data-t="back"></button></div>
+      <div class="row"><button class="main" id="newTest" type="button"></button><button id="back" type="button" data-t="back"></button></div>
     </div>
   </section>
 
@@ -154,6 +182,7 @@
   </details>
   <p class="dim"><span data-t="credit1"></span><a href="https://creativecommons.org/licenses/by/3.0/">CC-BY 3.0</a><span data-t="credit2"></span></p>
 </main>
+<div id="splash" aria-hidden="true" hidden></div>
 
 <script id="piano">
 /* Recordings of a Yamaha C5 grand piano as MP3, one for every third semitone (key = MIDI note).
@@ -795,6 +824,8 @@ const UI = {
   en: {
     title: "Ear Training", language: "Language", exercise: "Exercise", version: "Version",
     chords: "Chords", intervals: "Intervals", mixed: "Mixed", kindsLegend: "What to play (tick one or more)", normal: "Normal", cluster: "Cluster", passage: "Passage",
+    survival: "Survival", startSurvival: "Start survival", stopSurvival: "Stop survival", timer: "Timed: 3 min", timed: "Timed", endless: "Endless", survivalResult: "Survival result", newSurvival: "New survival", best: "Highest score: ", newBest: "New highest score!", timeUp: "time is up", strikesOut: "3 strikes",
+    rightOf: n => "Right: " + n, strikesOf: n => "Strikes: " + n + " of 3", survivalTotal: (right, why) => right + " right, " + why,
     practice: "Practice", test: "Test", startPractice: "Start practice", startTest: "Start test", testNote: "8 normal, 2 passages, 2 clusters", loading: "Loading piano...",
     playList: "Play list", selectAll: "Select all", clearAll: "Clear all", allTriads: "All triads", all7ths: "All 7ths", type: "Type", interval: "Interval",
     include: "Include ", listenTo: "Listen to ",
@@ -811,19 +842,19 @@ const UI = {
     kindName: { chord: "Chords", interval: "Intervals, normal", cluster: "Intervals, cluster", passage: "Intervals, passage" },
     questionOf: (kind, n, all, p) => ({ chord: "Chord ", interval: "Interval " }[kind] || "Question ") + n + " of " + all + ", points: " + p,
     correctOf: (n, all) => "Correct: " + n + " of " + all, cell: (n, all) => n + " of " + all, total: (p, all, pc) => p + " of " + all + " points (" + pc + " %)",
-    finished: "Finished playing", first: "First time: bass note, then the whole chord", soon: "The arpeggio follows shortly", second: "Second time: bass note, then a quick arpeggio",
-    lineUp: "Bass up to the root", lineDown: "Bass down to the root", tail: "Bass down to the tonic", resolution: "Resolution", resolutionIn: "Resolution in ", bass: "Bass", soprano: "Soprano",
+    lineUp: "Bass up to the root", lineDown: "Bass down to the root", resolutionIn: "Resolution in ", bass: "Bass", soprano: "Soprano",
     sameOctave: "The same interval, one octave", sameWithin: "The same interval, within one octave",
     itIs: "It is ", and: (a, b) => a + " and " + b, up: (a, b) => a + " up to " + b, down: (a, b) => a + " down to " + b,
     unreadableChord: "I cannot read this. Please write it differently, for example V7 or m43. It does not count as wrong.",
     unreadableInterval: "I cannot read this. Please write it differently, for example 3-, M7 or P5. It does not count as wrong.",
     typeFirst: "Type your answer first.", readAs: "Read as: ", notYet: "Not readable yet", enterNext: "Press Enter for the next one.", enterResult: "Press Enter to see your result.",
-    correct: "Correct", half: "Type right, inversion wrong", wrong: "Wrong", correct1: "Correct: 1 point", half1: "Type right, inversion wrong: half a point", wrong1: "Wrong: 0 points",
-    correctChord: "Correct chord", correctInterval: "Correct interval", mineInterval: "Your answer, from the same first note", mineChord: "Your answer, on the same bass note"
+    correct: "Correct", half: "Type right, inversion wrong", wrong: "Wrong", correct1: "Correct: 1 point", half1: "Type right, inversion wrong: half a point", wrong1: "Wrong: 0 points"
   },
   it: {
     title: "Allenamento dell'orecchio", language: "Lingua", exercise: "Esercizio", version: "Versione",
     chords: "Accordi", intervals: "Intervalli", mixed: "Misto", kindsLegend: "Cosa suonare (uno o più)", normal: "Normale", cluster: "Cluster", passage: "Passaggio",
+    survival: "Sopravvivenza", startSurvival: "Inizia la sopravvivenza", timer: "A tempo: 3 min", timed: "A tempo", endless: "Senza fine", stopSurvival: "Termina la sopravvivenza", survivalResult: "Risultato della sopravvivenza", newSurvival: "Nuova sopravvivenza", best: "Record: ", newBest: "Nuovo record!", timeUp: "tempo scaduto", strikesOut: "3 errori",
+    rightOf: n => "Giuste: " + n, strikesOf: n => "Errori: " + n + " su 3", survivalTotal: (right, why) => right + (right === 1 ? " giusta, " : " giuste, ") + why,
     practice: "Pratica", test: "Test", startPractice: "Inizia la pratica", startTest: "Inizia il test", testNote: "8 normali, 2 passaggi, 2 cluster", loading: "Carico il pianoforte...",
     playList: "Cosa ascoltare", selectAll: "Seleziona tutto", clearAll: "Deseleziona tutto", allTriads: "Tutte le triadi", all7ths: "Tutte le settime", type: "Tipo", interval: "Intervallo",
     include: "Includi: ", listenTo: "Ascolta: ",
@@ -840,19 +871,19 @@ const UI = {
     kindName: { chord: "Accordi", interval: "Intervalli, normale", cluster: "Intervalli, cluster", passage: "Intervalli, passaggio" },
     questionOf: (kind, n, all, p) => ({ chord: "Accordo ", interval: "Intervallo " }[kind] || "Domanda ") + n + " di " + all + ", punti: " + p,
     correctOf: (n, all) => "Giuste: " + n + " su " + all, cell: (n, all) => n + " su " + all, total: (p, all, pc) => p + " punti su " + all + " (" + pc + " %)",
-    finished: "Fine dell'ascolto", first: "Prima volta: il basso, poi tutto l'accordo", soon: "Tra poco l'arpeggio", second: "Seconda volta: il basso, poi un arpeggio veloce",
-    lineUp: "Il basso sale alla fondamentale", lineDown: "Il basso scende alla fondamentale", tail: "Il basso scende alla tonica", resolution: "Risoluzione", resolutionIn: "Risoluzione in ", bass: "Basso", soprano: "Soprano",
+    lineUp: "Il basso sale alla fondamentale", lineDown: "Il basso scende alla fondamentale", resolutionIn: "Risoluzione in ", bass: "Basso", soprano: "Soprano",
     sameOctave: "Lo stesso intervallo, un'ottava", sameWithin: "Lo stesso intervallo, entro un'ottava",
     itIs: "Soluzione: ", and: (a, b) => a + " e " + b, up: (a, b) => "da " + a + " su a " + b, down: (a, b) => "da " + a + " giù a " + b,
     unreadableChord: "Non riesco a leggerlo. Scrivilo in un altro modo, per esempio V7 o m43. Non conta come errore.",
     unreadableInterval: "Non riesco a leggerlo. Scrivilo in un altro modo, per esempio 3 min, 7 magg o 5g. Non conta come errore.",
     typeFirst: "Prima scrivi la risposta.", readAs: "Letto come: ", notYet: "Non ancora leggibile", enterNext: "Premi Invio per continuare.", enterResult: "Premi Invio per vedere il risultato.",
-    correct: "Giusto", half: "Tipo giusto, rivolto sbagliato", wrong: "Sbagliato", correct1: "Giusto: 1 punto", half1: "Tipo giusto, rivolto sbagliato: mezzo punto", wrong1: "Sbagliato: 0 punti",
-    correctChord: "Accordo giusto", correctInterval: "Intervallo giusto", mineInterval: "La tua risposta, dalla stessa prima nota", mineChord: "La tua risposta, sullo stesso basso"
+    correct: "Giusto", half: "Tipo giusto, rivolto sbagliato", wrong: "Sbagliato", correct1: "Giusto: 1 punto", half1: "Tipo giusto, rivolto sbagliato: mezzo punto", wrong1: "Sbagliato: 0 punti"
   },
   de: {
     title: "Gehörbildung", language: "Sprache", exercise: "Übung", version: "Version",
     chords: "Akkorde", intervals: "Intervalle", mixed: "Gemischt", kindsLegend: "Was gespielt wird (eins oder mehrere)", normal: "Normal", cluster: "Cluster", passage: "Passage",
+    survival: "Survival", startSurvival: "Survival starten", stopSurvival: "Survival beenden", timer: "Auf Zeit: 3 Min.", timed: "Auf Zeit", endless: "Endlos", survivalResult: "Survival-Ergebnis", newSurvival: "Neues Survival", best: "Bestleistung: ", newBest: "Neue Bestleistung!", timeUp: "Zeit abgelaufen", strikesOut: "3 Fehler",
+    rightOf: n => "Richtig: " + n, strikesOf: n => "Fehler: " + n + " von 3", survivalTotal: (right, why) => right + " richtig, " + why,
     practice: "Üben", test: "Test", startPractice: "Üben starten", startTest: "Test starten", testNote: "8 normale, 2 Passagen, 2 Cluster", loading: "Klavier wird geladen...",
     playList: "Auswahl", selectAll: "Alle auswählen", clearAll: "Alle abwählen", allTriads: "Alle Dreiklänge", all7ths: "Alle Septakkorde", type: "Typ", interval: "Intervall",
     include: "Auswählen: ", listenTo: "Anhören: ",
@@ -869,15 +900,13 @@ const UI = {
     kindName: { chord: "Akkorde", interval: "Intervalle, normal", cluster: "Intervalle, Cluster", passage: "Intervalle, Passage" },
     questionOf: (kind, n, all, p) => ({ chord: "Akkord ", interval: "Intervall " }[kind] || "Frage ") + n + " von " + all + ", Punkte: " + p,
     correctOf: (n, all) => "Richtig: " + n + " von " + all, cell: (n, all) => n + " von " + all, total: (p, all, pc) => p + " von " + all + " Punkten (" + pc + " %)",
-    finished: "Fertig gespielt", first: "Erstes Mal: Basston, dann der ganze Akkord", soon: "Gleich folgt das Arpeggio", second: "Zweites Mal: Basston, dann ein schnelles Arpeggio",
-    lineUp: "Bass hinauf zum Grundton", lineDown: "Bass hinunter zum Grundton", tail: "Bass hinunter zur Tonika", resolution: "Auflösung", resolutionIn: "Auflösung in ", bass: "Bass", soprano: "Sopran",
+    lineUp: "Bass hinauf zum Grundton", lineDown: "Bass hinunter zum Grundton", resolutionIn: "Auflösung in ", bass: "Bass", soprano: "Sopran",
     sameOctave: "Dasselbe Intervall, eine Oktave", sameWithin: "Dasselbe Intervall, innerhalb einer Oktave",
     itIs: "Lösung: ", and: (a, b) => a + " und " + b, up: (a, b) => a + " hinauf zu " + b, down: (a, b) => a + " hinunter zu " + b,
     unreadableChord: "Das kann ich nicht lesen. Bitte schreib es anders, zum Beispiel V7 oder m43. Es zählt nicht als Fehler.",
     unreadableInterval: "Das kann ich nicht lesen. Bitte schreib es anders, zum Beispiel kl 3, gr 7 oder r5. Es zählt nicht als Fehler.",
     typeFirst: "Gib zuerst deine Antwort ein.", readAs: "Gelesen als: ", notYet: "Noch nicht lesbar", enterNext: "Weiter mit der Eingabetaste.", enterResult: "Zum Ergebnis mit der Eingabetaste.",
-    correct: "Richtig", half: "Typ richtig, Umkehrung falsch", wrong: "Falsch", correct1: "Richtig: 1 Punkt", half1: "Typ richtig, Umkehrung falsch: ein halber Punkt", wrong1: "Falsch: 0 Punkte",
-    correctChord: "Richtiger Akkord", correctInterval: "Richtiges Intervall", mineInterval: "Deine Antwort, vom selben ersten Ton", mineChord: "Deine Antwort, auf demselben Basston"
+    correct: "Richtig", half: "Typ richtig, Umkehrung falsch", wrong: "Falsch", correct1: "Richtig: 1 Punkt", half1: "Typ richtig, Umkehrung falsch: ein halber Punkt", wrong1: "Falsch: 0 Punkte"
   }
 };
 /* The text for a key; texts with numbers or notes in them are functions. */
@@ -935,7 +964,8 @@ let questionKind = null;
 const exercise = () => questionKind || chosen();
 const testLength = () => chosen() === "mixed" ? MIXED.length : TEST_LENGTH;
 const isChord = () => exercise() === "chord";
-const playList = () => isChord() ? ITEMS.filter(i => selected.has(i.id)) : INTERVALS.filter(i => selectedIv.has(i.id));
+/* A survival always asks everything, whatever is ticked. */
+const playList = () => running === "survival" ? (isChord() ? ITEMS : INTERVALS) : isChord() ? ITEMS.filter(i => selected.has(i.id)) : INTERVALS.filter(i => selectedIv.has(i.id));
 const itemName = i => i.semis ? simpleName(i.semis) : shortName(i.type, i.inv);
 const mode = () => document.querySelector("input[name=mode]:checked").value;
 let running = null, bags = {}, current = null, state = "idle", correct = 0, asked = 0, points = 0, answers = [], practice = {}, replays = 0;
@@ -989,34 +1019,121 @@ function selectionChanged() {
   });
   document.querySelectorAll("#intervalList [data-id]").forEach(b => { b.checked = selectedIv.has(b.dataset.id); });
   const mixed = chosen() === "mixed";
-  const chordsOk = answerCount(ITEMS.filter(i => selected.has(i.id))) >= 2, intervalsOk = selectedIv.size >= 2, kindsOk = mode() === "test" || kinds().length > 0;
+  const chordsOk = answerCount(ITEMS.filter(i => selected.has(i.id))) >= 2, intervalsOk = selectedIv.size >= 2, kindsOk = mode() !== "practice" || kinds().length > 0;
   const enough = mixed ? chordsOk && intervalsOk : isChord() ? chordsOk : intervalsOk && kindsOk;
-  $("start").disabled = !enough;
-  $("startNote").textContent = enough ? "" : say(mixed ? "needBoth" : isChord() ? "needChords" : !kindsOk ? "needKind" : "needIntervals");
+  const ready = enough || mode() === "survival";
+  $("start").disabled = !ready;
+  $("startNote").textContent = ready ? "" : say(mixed ? "needBoth" : isChord() ? "needChords" : !kindsOk ? "needKind" : "needIntervals");
   try { localStorage.setItem(STORE, JSON.stringify([...selected])); localStorage.setItem(STORE_IV, JSON.stringify([...selectedIv])); localStorage.setItem(STORE_KIND, JSON.stringify(kinds())); } catch (e) { /* not remembered next time */ }
 }
 function modeChanged() {
-  const test = mode() === "test", chord = isChord(), mixed = chosen() === "mixed";
-  $("kinds").hidden = chosen() !== "interval" || test;
-  $("start").textContent = say(test ? "startTest" : "startPractice");
+  const m = mode(), test = m === "test", survival = m === "survival", chord = isChord(), mixed = chosen() === "mixed";
+  $("kinds").hidden = chosen() !== "interval" || m !== "practice";
+  $("start").textContent = say(test ? "startTest" : survival ? "startSurvival" : "startPractice");
   $("testNote").textContent = test && chosen() === "interval" ? say("testNote") : "";
+  $("timerBox").hidden = !survival;
+  showTrophy("bestTimed", true, survival, false); showTrophy("bestEndless", false, survival, false);
+  $("playListCard").hidden = survival;
   $("gridBox").hidden = !chord && !mixed; $("intervalList").hidden = chord;
   document.querySelectorAll("#quick [data-pick='3'], #quick [data-pick='4']").forEach(b => { b.hidden = !chord && !mixed; });
   selectionChanged(); showStats(); show("setup");
 }
 
+/* ---------- Survival ---------- */
+/* As many as possible until the third wrong answer, with the timer on in 3 minutes at most. Nothing is shown after an answer, the next question
+   follows at once. For a chord, type and inversion must both be right. Only normal intervals. */
+const SURVIVAL_SECONDS = 180, SURVIVAL_STRIKES = 3;
+let survivalEnd = 0, survivalClock = null;
+/* Highest number of right answers, separately for chords, intervals and mixed, each with the timer (timed) and without it
+   (endless). A stopped survival does not count. The storage name is from the time when survival was called rush; changing
+   it would lose saved scores. */
+const STORE_BEST = "chordEarTraining.rushBest", STORE_TIMER = "chordEarTraining.timer";
+let bests = {};
+try {
+  bests = JSON.parse(localStorage.getItem(STORE_BEST)) || {};
+  $("timer").checked = localStorage.getItem(STORE_TIMER) !== "off";
+} catch (e) { /* storage not available: timer on, no scores */ }
+$("timer").onchange = () => { try { localStorage.setItem(STORE_TIMER, timerOn() ? "on" : "off"); } catch (e) { /* not remembered next time */ } };
+const timerOn = () => $("timer").checked;                // can only be changed on the start page
+const bestKey = timed => chosen() + (timed ? "" : ":endless");
+const bestScore = timed => bests[bestKey(timed)] || 0;
+/* A high score as a trophy with the number; the long words are only for screen readers. */
+function showTrophy(id, timed, visible, isNew) {
+  const e = $(id), n = bestScore(timed), kind = say(timed ? "timed" : "endless");
+  e.hidden = !visible || !n; e.replaceChildren("🏆 " + n + " ", el("small", kind)); e.classList.toggle("new", isNew);
+  e.setAttribute("aria-label", (isNew ? say("newBest") + " " : "") + say("best") + n + ", " + kind);
+}
+function saveBest(score) {
+  if (score <= bestScore(timerOn())) return false;
+  bests[bestKey(timerOn())] = score;
+  try { localStorage.setItem(STORE_BEST, JSON.stringify(bests)); } catch (e) { /* not remembered next time */ }
+  return true;
+}
+const strikes = () => asked - correct;
+const survivalLeft = () => Math.max(0, Math.ceil((survivalEnd - Date.now()) / 1000));
+const clockText = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+function stopSurvivalClock() { clearInterval(survivalClock); survivalClock = null; }
+function startSurvivalClock() {
+  stopSurvivalClock();
+  survivalEnd = timerOn() ? Date.now() + SURVIVAL_SECONDS * 1000 : Infinity;
+  if (!timerOn()) return;
+  survivalClock = setInterval(() => { if (survivalLeft() <= 0) showResults(); else showScore(); }, 200);
+}
+/* One big X per strike. Below, a row with all answers in order: a check mark for right, a small cross for wrong.
+   Only a new mark plays its animation. */
+const CHECK = '<svg viewBox="0 0 24 24"><path d="M4 13 10 19 20 6"/></svg>';
+const CROSS = '<svg class="miss" viewBox="0 0 24 24"><path d="M6 6 18 18M18 6 6 18"/></svg>';
+function showMarks() {
+  const box = $("rights").lastElementChild;
+  $("rights").hidden = running !== "survival"; $("rights").setAttribute("aria-label", say("rightOf", correct));
+  $("rights").firstElementChild.textContent = correct;
+  if (box.children.length > answers.length) box.replaceChildren();
+  while (box.children.length < answers.length) box.insertAdjacentHTML("beforeend", answers[box.children.length].points ? CHECK : CROSS);
+  $("score").classList.toggle("clock", running === "survival"); if (running !== "survival") $("score").classList.remove("late");
+  $("strikes").hidden = running !== "survival";
+  $("strikes").setAttribute("aria-label", say("strikesOf", strikes()));
+  [...$("strikes").children].forEach((x, i) => x.classList.toggle("hit", i < strikes()));
+}
+/* The last X is shown for a moment before the result. */
+function strikeOut() {
+  stopSurvivalClock(); stopSound(); state = "ended";
+  $("answer").readOnly = true; $("replay").hidden = true;
+  timers.push(setTimeout(showResults, 1000));
+}
+/* When a run ends, the score pops up on the screen in front of a big treble clef, over the result page.
+   The clef is black (light in dark mode), the number green with an outline, so that it stays readable on the clef. */
+const CLEF = '<svg class="clef" viewBox="0 0 84 250"><path d="M47.7 183.3A1.0 1.0 0 0 1 46.3 184.7L45.2 183.7A1.1 1.1 0 0 1 46.9 182.2ZM46.8 182.2A1.1 1.1 0 0 1 45.3 183.8L43.8 182.5A1.3 1.3 0 0 1 45.5 180.7ZM45.5 180.7A1.3 1.3 0 0 1 43.8 182.5L42.0 181.1A1.4 1.4 0 0 1 43.9 179.0ZM44.0 179.0A1.4 1.4 0 0 1 42.0 181.0L40.0 179.4A1.6 1.6 0 0 1 42.3 177.1ZM42.4 177.2A1.6 1.6 0 0 1 40.0 179.3L38.1 177.5A1.8 1.8 0 0 1 40.9 175.1ZM41.0 175.3A1.8 1.8 0 0 1 38.0 177.3L36.4 175.4A2.1 2.1 0 0 1 39.8 173.1ZM40.0 173.4A2.1 2.1 0 0 1 36.2 175.1L35.1 173.0A2.3 2.3 0 0 1 39.3 171.2ZM39.5 171.9A2.3 2.3 0 0 1 35.0 172.4L34.5 170.3A2.5 2.5 0 0 1 39.5 169.7ZM39.5 170.4A2.5 2.5 0 0 1 34.5 169.6L34.8 167.0A2.7 2.7 0 0 1 40.1 168.0ZM40.1 168.3A2.7 2.7 0 0 1 34.8 166.7L35.5 163.7A3.0 3.0 0 0 1 41.2 165.4ZM41.1 165.7A3.0 3.0 0 0 1 35.6 163.4L36.7 160.1A3.2 3.2 0 0 1 42.7 162.5ZM42.6 162.8A3.2 3.2 0 0 1 36.8 159.8L38.3 156.5A3.5 3.5 0 0 1 44.5 159.7ZM44.3 160.0A3.5 3.5 0 0 1 38.4 156.2L40.1 153.0A3.8 3.8 0 0 1 46.5 157.1ZM46.2 157.5A3.8 3.8 0 0 1 40.4 152.6L42.4 149.9A4.0 4.0 0 0 1 48.5 155.1ZM47.9 155.7A4.0 4.0 0 0 1 43.0 149.4L45.1 147.4A4.3 4.3 0 0 1 50.3 154.1ZM49.0 154.8A4.3 4.3 0 0 1 46.3 146.7L48.6 145.7A4.5 4.5 0 0 1 51.4 154.3ZM49.6 154.5A4.5 4.5 0 0 1 50.4 145.5L53.2 145.5A4.7 4.7 0 0 1 52.3 155.0ZM51.4 154.8A4.7 4.7 0 0 1 54.2 145.7L57.7 146.5A5.0 5.0 0 0 1 54.8 156.1ZM54.2 155.9A5.0 5.0 0 0 1 58.3 146.8L62.2 148.3A5.3 5.3 0 0 1 57.9 157.8ZM57.5 157.6A5.3 5.3 0 0 1 62.7 148.5L66.8 150.6A5.5 5.5 0 0 1 61.2 160.1ZM60.8 159.8A5.5 5.5 0 0 1 67.2 150.9L71.0 153.3A5.7 5.7 0 0 1 64.3 162.6ZM63.7 162.1A5.7 5.7 0 0 1 71.6 153.8L74.8 156.6A5.9 5.9 0 0 1 66.7 165.2ZM66.0 164.4A5.9 5.9 0 0 1 75.5 157.4L77.8 160.4A6.0 6.0 0 0 1 68.1 167.5ZM67.3 165.8A6.0 6.0 0 0 1 78.7 162.1L79.7 165.1A6.0 6.0 0 0 1 68.3 168.9ZM68.0 166.6A6.0 6.0 0 0 1 80.0 167.4L79.7 170.9A5.9 5.9 0 0 1 67.9 170.2ZM68.1 169.0A5.9 5.9 0 0 1 79.5 172.0L78.1 176.3A5.6 5.6 0 0 1 67.2 173.4ZM67.4 172.7A5.6 5.6 0 0 1 77.8 177.0L75.6 181.6A5.3 5.3 0 0 1 65.8 177.6ZM66.0 177.1A5.3 5.3 0 0 1 75.4 182.0L72.5 186.7A4.9 4.9 0 0 1 63.8 182.1ZM64.0 181.7A4.9 4.9 0 0 1 72.3 187.1L68.9 191.6A4.6 4.6 0 0 1 61.3 186.6ZM61.6 186.2A4.6 4.6 0 0 1 68.7 192.0L65.1 195.8A4.3 4.3 0 0 1 58.5 190.4ZM59.0 189.9A4.3 4.3 0 0 1 64.7 196.3L61.1 199.2A4.1 4.1 0 0 1 55.7 193.2ZM56.5 192.6A4.1 4.1 0 0 1 60.3 199.8L56.9 201.5A4.0 4.0 0 0 1 53.1 194.5ZM54.4 194.0A4.0 4.0 0 0 1 55.6 202.0L51.9 202.6A4.1 4.1 0 0 1 50.7 194.5ZM51.7 194.4A4.1 4.1 0 0 1 50.9 202.6L46.5 202.4A4.4 4.4 0 0 1 47.4 193.8ZM48.1 193.9A4.4 4.4 0 0 1 45.8 202.3L41.0 201.4A4.7 4.7 0 0 1 43.4 192.3ZM43.9 192.5A4.7 4.7 0 0 1 40.5 201.2L35.5 199.7A5.1 5.1 0 0 1 39.2 190.2ZM39.6 190.4A5.1 5.1 0 0 1 35.0 199.5L30.1 197.5A5.5 5.5 0 0 1 35.0 187.6ZM35.4 187.8A5.5 5.5 0 0 1 29.6 197.3L25.0 194.9A5.9 5.9 0 0 1 31.1 184.8ZM31.5 185.1A5.9 5.9 0 0 1 24.5 194.6L20.4 191.9A6.3 6.3 0 0 1 27.8 181.9ZM28.4 182.4A6.3 6.3 0 0 1 19.8 191.5L16.6 188.7A6.5 6.5 0 0 1 25.4 179.3ZM26.1 180.0A6.5 6.5 0 0 1 15.9 188.0L13.3 185.1A6.7 6.7 0 0 1 23.8 176.8ZM24.3 177.5A6.7 6.7 0 0 1 12.8 184.3L10.7 180.9A6.8 6.8 0 0 1 22.3 174.0ZM22.7 174.7A6.8 6.8 0 0 1 10.3 180.2L8.5 176.5A6.9 6.9 0 0 1 21.1 170.9ZM21.4 171.6A6.9 6.9 0 0 1 8.2 175.7L6.9 171.7A7.0 7.0 0 0 1 20.2 167.6ZM20.4 168.3A7.0 7.0 0 0 1 6.7 171.0L5.9 166.7A7.0 7.0 0 0 1 19.6 164.0ZM19.7 164.8A7.0 7.0 0 0 1 5.7 166.0L5.4 161.6A7.0 7.0 0 0 1 19.4 160.4ZM19.4 161.1A7.0 7.0 0 0 1 5.3 160.9L5.4 156.4A7.0 7.0 0 0 1 19.5 156.6ZM19.4 157.4A7.0 7.0 0 0 1 5.5 155.6L6.1 151.1A7.0 7.0 0 0 1 19.9 152.9ZM19.8 153.7A7.0 7.0 0 0 1 6.2 150.3L7.5 145.6A6.9 6.9 0 0 1 20.9 149.1ZM20.7 149.8A6.9 6.9 0 0 1 7.7 144.9L9.7 140.0A6.8 6.8 0 0 1 22.4 144.9ZM22.2 145.4A6.8 6.8 0 0 1 9.9 139.5L12.4 134.5A6.7 6.7 0 0 1 24.5 140.3ZM24.3 140.6A6.7 6.7 0 0 1 12.6 134.2L15.5 129.1A6.5 6.5 0 0 1 27.0 135.4ZM26.9 135.6A6.5 6.5 0 0 1 15.6 128.9L18.9 123.8A6.4 6.4 0 0 1 29.8 130.3ZM29.7 130.4A6.4 6.4 0 0 1 18.9 123.7L22.3 118.6A6.2 6.2 0 0 1 32.8 125.2ZM32.8 125.3A6.2 6.2 0 0 1 22.4 118.5L25.7 113.6A6.1 6.1 0 0 1 36.0 120.2ZM35.9 120.2A6.1 6.1 0 0 1 25.7 113.5L29.0 108.7A6.0 6.0 0 0 1 39.0 115.3ZM38.9 115.5A6.0 6.0 0 0 1 29.1 108.5L32.4 103.9A6.0 6.0 0 0 1 42.2 110.8ZM41.9 111.1A6.0 6.0 0 0 1 32.7 103.6L36.4 99.0A6.0 6.0 0 0 1 45.6 106.5ZM45.5 106.7A6.0 6.0 0 0 1 36.5 98.8L40.4 94.4A6.0 6.0 0 0 1 49.4 102.2ZM49.4 102.3A6.0 6.0 0 0 1 40.5 94.3L44.4 89.9A6.0 6.0 0 0 1 53.3 97.9ZM53.4 97.8A6.0 6.0 0 0 1 44.4 89.9L48.2 85.5A6.0 6.0 0 0 1 57.3 93.4ZM57.4 93.3A6.0 6.0 0 0 1 48.0 85.7L51.6 81.2A6.0 6.0 0 0 1 61.0 88.9ZM61.3 88.5A6.0 6.0 0 0 1 51.4 81.6L54.5 77.1A6.0 6.0 0 0 1 64.4 84.0ZM64.7 83.5A6.0 6.0 0 0 1 54.2 77.6L56.8 73.1A6.0 6.0 0 0 1 67.2 78.9ZM67.5 78.3A6.0 6.0 0 0 1 56.5 73.7L58.5 69.0A5.9 5.9 0 0 1 69.5 73.6ZM69.6 73.1A5.9 5.9 0 0 1 58.4 69.4L60.0 64.6A5.9 5.9 0 0 1 71.2 68.2ZM71.3 67.9A5.9 5.9 0 0 1 59.9 65.0L61.3 60.0A5.8 5.8 0 0 1 72.5 62.9ZM72.5 62.5A5.8 5.8 0 0 1 61.2 60.4L62.2 55.4A5.7 5.7 0 0 1 73.4 57.6ZM73.4 57.3A5.7 5.7 0 0 1 62.2 55.7L63.0 50.9A5.6 5.6 0 0 1 74.0 52.3ZM74.0 52.1A5.6 5.6 0 0 1 62.9 51.1L63.5 46.4A5.4 5.4 0 0 1 74.3 47.3ZM74.3 47.0A5.4 5.4 0 0 1 63.5 46.6L63.8 42.1A5.2 5.2 0 0 1 74.3 42.5ZM74.3 42.2A5.2 5.2 0 0 1 63.8 42.3L64.0 38.0A5.0 5.0 0 0 1 74.0 38.0ZM74.0 37.6A5.0 5.0 0 0 1 64.0 38.4L64.0 34.1A4.7 4.7 0 0 1 73.3 33.3ZM73.3 33.0A4.7 4.7 0 0 1 64.0 34.4L63.8 29.8A4.3 4.3 0 0 1 72.2 28.5ZM72.1 28.3A4.3 4.3 0 0 1 63.8 30.1L63.3 25.5A3.8 3.8 0 0 1 70.7 23.8ZM70.6 23.6A3.8 3.8 0 0 1 63.3 25.7L62.6 21.3A3.3 3.3 0 0 1 68.9 19.5ZM68.8 19.3A3.3 3.3 0 0 1 62.7 21.5L61.7 17.5A2.8 2.8 0 0 1 67.0 15.6ZM66.9 15.4A2.8 2.8 0 0 1 61.8 17.7L60.7 14.4A2.4 2.4 0 0 1 65.1 12.4ZM64.9 12.1A2.4 2.4 0 0 1 60.9 14.7L59.6 12.3A2.1 2.1 0 0 1 63.2 10.0ZM62.7 9.5A2.1 2.1 0 0 1 60.1 12.8L58.8 11.6A2.0 2.0 0 0 1 61.2 8.4ZM59.9 8.0A2.0 2.0 0 0 1 60.1 12.0L58.6 12.2A2.1 2.1 0 0 1 58.3 8.0ZM57.3 8.4A2.1 2.1 0 0 1 59.7 11.8L58.1 13.2A2.3 2.3 0 0 1 55.5 9.4ZM55.0 9.8A2.3 2.3 0 0 1 58.5 12.8L56.9 15.2A2.7 2.7 0 0 1 52.9 11.6ZM52.7 11.9A2.7 2.7 0 0 1 57.2 14.9L55.6 17.9A3.1 3.1 0 0 1 50.5 14.4ZM50.3 14.6A3.1 3.1 0 0 1 55.8 17.7L54.4 21.1A3.6 3.6 0 0 1 48.1 17.6ZM48.0 17.8A3.6 3.6 0 0 1 54.5 20.9L53.2 24.6A4.0 4.0 0 0 1 46.0 21.2ZM45.9 21.4A4.0 4.0 0 0 1 53.3 24.4L52.1 28.1A4.3 4.3 0 0 1 44.1 24.9ZM44.0 25.2A4.3 4.3 0 0 1 52.2 27.8L51.3 31.4A4.5 4.5 0 0 1 42.7 28.6ZM42.6 28.9A4.5 4.5 0 0 1 51.4 31.1L50.5 34.4A4.5 4.5 0 0 1 41.8 32.2ZM41.7 32.4A4.5 4.5 0 0 1 50.6 34.2L49.9 37.5A4.5 4.5 0 0 1 41.1 35.6ZM41.0 35.9A4.5 4.5 0 0 1 49.9 37.2L49.3 40.5A4.4 4.4 0 0 1 40.7 39.2ZM40.6 39.5A4.4 4.4 0 0 1 49.3 40.3L48.8 43.9A4.2 4.2 0 0 1 40.5 43.1ZM40.4 43.3A4.2 4.2 0 0 1 48.8 43.7L48.4 47.7A4.0 4.0 0 0 1 40.5 47.4ZM40.5 47.6A4.0 4.0 0 0 1 48.5 47.6L48.3 52.2A3.8 3.8 0 0 1 40.7 52.2ZM40.7 52.3A3.8 3.8 0 0 1 48.3 52.1L48.3 57.5A3.6 3.6 0 0 1 41.0 57.8ZM41.0 57.8A3.6 3.6 0 0 1 48.3 57.4L48.5 63.8A3.5 3.5 0 0 1 41.5 64.2ZM41.5 64.3A3.5 3.5 0 0 1 48.5 63.7L49.0 71.2A3.4 3.4 0 0 1 42.2 71.8ZM42.2 71.9A3.4 3.4 0 0 1 49.0 71.2L49.8 79.8A3.3 3.3 0 0 1 43.2 80.5ZM43.2 80.5A3.3 3.3 0 0 1 49.8 79.8L50.8 89.2A3.3 3.3 0 0 1 44.3 90.0ZM44.3 90.0A3.3 3.3 0 0 1 50.8 89.2L52.0 99.2A3.2 3.2 0 0 1 45.6 100.0ZM45.7 100.0A3.2 3.2 0 0 1 52.0 99.2L53.2 109.5A3.1 3.1 0 0 1 47.0 110.3ZM47.0 110.4A3.1 3.1 0 0 1 53.2 109.5L54.5 119.9A3.1 3.1 0 0 1 48.4 120.7ZM48.4 120.7A3.1 3.1 0 0 1 54.5 119.9L55.8 130.0A3.0 3.0 0 0 1 49.8 130.8ZM49.8 130.8A3.0 3.0 0 0 1 55.8 130.0L57.0 139.6A3.0 3.0 0 0 1 51.0 140.4ZM51.0 140.4A3.0 3.0 0 0 1 57.0 139.6L58.2 149.1A3.0 3.0 0 0 1 52.3 149.9ZM52.3 149.9A3.0 3.0 0 0 1 58.2 149.1L59.7 158.9A3.0 3.0 0 0 1 53.8 159.8ZM53.8 159.8A3.0 3.0 0 0 1 59.7 158.9L61.2 168.8A3.0 3.0 0 0 1 55.4 169.7ZM55.4 169.7A3.0 3.0 0 0 1 61.2 168.8L62.7 178.5A3.0 3.0 0 0 1 56.9 179.5ZM56.9 179.4A3.0 3.0 0 0 1 62.8 178.6L64.1 188.0A3.0 3.0 0 0 1 58.2 188.8ZM58.2 188.8A3.0 3.0 0 0 1 64.1 188.0L65.2 196.8A3.0 3.0 0 0 1 59.3 197.5ZM59.2 197.4A3.0 3.0 0 0 1 65.2 196.9L65.9 204.9A3.0 3.0 0 0 1 59.9 205.4ZM59.9 205.2A3.0 3.0 0 0 1 65.9 205.1L66.0 211.9A3.0 3.0 0 0 1 60.0 212.1ZM60.0 211.8A3.0 3.0 0 0 1 66.0 212.2L65.5 218.1A3.0 3.0 0 0 1 59.6 217.6ZM59.6 217.3A3.0 3.0 0 0 1 65.5 218.4L64.6 223.5A3.0 3.0 0 0 1 58.7 222.4ZM58.7 222.1A3.0 3.0 0 0 1 64.5 223.8L63.2 228.2A3.0 3.0 0 0 1 57.4 226.4ZM57.6 226.1A3.0 3.0 0 0 1 63.1 228.5L61.4 232.2A3.0 3.0 0 0 1 55.9 229.8ZM56.1 229.5A3.0 3.0 0 0 1 61.3 232.5L59.4 235.6A3.0 3.0 0 0 1 54.3 232.5ZM54.5 232.2A3.0 3.0 0 0 1 59.2 235.9L57.3 238.4A3.0 3.0 0 0 1 52.6 234.7ZM52.8 234.4A3.0 3.0 0 0 1 57.0 238.7L55.0 240.7A3.0 3.0 0 0 1 50.8 236.4ZM51.1 236.1A3.0 3.0 0 0 1 54.8 240.9L52.8 242.4A3.0 3.0 0 0 1 49.2 237.6ZM50.1 237.1A3.0 3.0 0 0 1 51.9 242.9L49.8 243.5A3.0 3.0 0 0 1 48.0 237.8ZM49.3 237.7A3.0 3.0 0 0 1 48.5 243.6L46.1 243.3A3.0 3.0 0 0 1 46.9 237.4ZM47.6 237.6A3.0 3.0 0 0 1 45.4 243.1L42.8 242.1A3.0 3.0 0 0 1 45.0 236.5ZM45.4 236.7A3.0 3.0 0 0 1 42.4 241.9L39.7 240.3A3.0 3.0 0 0 1 42.8 235.2ZM42.9 235.3A3.0 3.0 0 0 1 39.6 240.2L37.0 238.5A3.0 3.0 0 0 1 40.4 233.5ZM40.5 233.6A3.0 3.0 0 0 1 36.9 238.4L34.6 236.7A3.0 3.0 0 0 1 38.2 231.9ZM38.1 231.9A3.0 3.0 0 0 1 34.6 236.7L32.7 235.3A3.0 3.0 0 0 1 36.2 230.4ZM36.0 230.3A3.0 3.0 0 0 1 32.9 235.4L31.4 234.6A3.0 3.0 0 0 1 34.6 229.4ZM24 227a10 10 0 1 1 20 0a10 10 0 1 1 -20 0Z"/></svg>';
+let splashTimer = null;
+function hideSplash() { clearTimeout(splashTimer); $("splash").hidden = true; $("splash").replaceChildren(); }
+function splashScore(score) {
+  hideSplash();
+  $("splash").innerHTML = CLEF; $("splash").append(el("b", score));
+  $("splash").hidden = false;
+  splashTimer = setTimeout(hideSplash, 3000);
+}
+function survivalAnswer(ok, right, wrote) {
+  if (survivalLeft() <= 0) { showResults(); return; }        // too late, for example after the page was asleep
+  asked++; if (ok) correct++;
+  answers.push({ right, wrote, points: ok ? 1 : 0 });
+  showMarks();
+  strikes() >= SURVIVAL_STRIKES ? strikeOut() : nextQuestion();
+}
+
 /* ---------- Quiz ---------- */
-const stage = t => { $("stage").textContent = t; };
 async function start() {
   const label = $("start").textContent;
   $("start").disabled = true; $("start").textContent = say("loading");
   await initAudio();
   $("start").disabled = false; $("start").textContent = label;
   running = mode(); bags = { chord: [], interval: [], kind: [] }; correct = asked = points = 0; answers = [];
-  $("quit").textContent = say(running === "test" ? "stopTest" : "stopPractice");
+  $("quit").textContent = say({ test: "stopTest", survival: "stopSurvival", practice: "stopPractice" }[running]);
+  if (running === "survival") startSurvivalClock();
+  hideSplash();
+  $("reminderCard").hidden = running === "survival"; showMarks();
   show("quiz"); nextQuestion();
 }
 function showScore() {
+  if (running === "survival") { $("score").textContent = timerOn() ? clockText(survivalLeft()) : ""; $("score").classList.toggle("late", survivalLeft() < 60); return; }
   const kind = chosen() === "mixed" || (!isChord() && (running === "test" || kinds().length > 1)) ? say("kindName")[exercise()] + ". " : "";
   $("score").textContent = kind + (running === "test"
     ? say("questionOf", kind ? "" : exercise(), Math.min(testLength(), asked + (state === "asking" ? 1 : 0)), testLength(), num(points))
@@ -1025,21 +1142,15 @@ function showScore() {
 function playQuestion() {
   if (!isChord()) {
     markChord(-1);
-    const ev = intervalEvents(current), last = ev[ev.length - 1].t;
-    play(ev, [{ t: 0, fn: () => stage(say(current.exercise)) },
-      { t: last + 2, fn: () => stage(say("finished")) }]);
+    play(intervalEvents(current));
     return;
   }
-  const arpAt = BASS_LEAD + PAUSE;
   markChord(-1);
-  play(questionEvents(current.notes), [
-    { t: 0, fn: () => stage(say("first")) },
-    { t: 2.5, fn: () => stage(say("soon")) },
-    { t: arpAt, fn: () => stage(say("second")) },
-    { t: arpAt + BASS_LEAD + current.notes.length * ARP_STEP + 2, fn: () => stage(say("finished")) }]);
+  play(questionEvents(current.notes));
 }
 function nextQuestion() {
-  questionKind = chosen() === "mixed" ? MIXED[asked % MIXED.length] : chosen() === "chord" ? "chord"
+  questionKind = running === "survival" ? (chosen() === "mixed" ? drawFrom(bags.kind, ["chord", "interval"]) : chosen())
+    : chosen() === "mixed" ? MIXED[asked % MIXED.length] : chosen() === "chord" ? "chord"
     : running === "test" ? INTERVAL_TEST[asked] : drawFrom(bags.kind, kinds());
   $("reminder").textContent = playList().map(itemName).join(", ");
   if (isChord()) {
@@ -1072,22 +1183,22 @@ const lineText = () => say(current.inv === 3 ? "lineUp" : "lineDown");
 function playResolution(delay) {
   if (current.close) {
     play(closeEvents(current.close, delay), [
-      { t: delay, fn: () => { stage(say("bass")); markChord(0); } },
-      { t: delay + CLOSE_STEP, fn: () => { stage(say("soprano")); markChord(1); } },
-      { t: delay + CLOSE_STEP + 2, fn: () => { markChord(-1); stage(say("finished")); } }]);
+      { t: delay, fn: () => markChord(0) },
+      { t: delay + CLOSE_STEP, fn: () => markChord(1) },
+      { t: delay + CLOSE_STEP + 2, fn: () => markChord(-1) }]);
     return;
   }
   if (current.line) {
-    const labels = current.line.map((_, i) => ({ t: delay + i * BASS_STEP, fn: () => { stage(lineText()); markChord(i); } }));
-    labels.push({ t: delay + current.line.length * BASS_STEP + 1.5, fn: () => { markChord(-1); stage(say("finished")); } });
+    const labels = current.line.map((_, i) => ({ t: delay + i * BASS_STEP, fn: () => markChord(i) }));
+    labels.push({ t: delay + current.line.length * BASS_STEP + 1.5, fn: () => markChord(-1) });
     play(bassLineEvents(current.line, delay), labels);
     return;
   }
   const step = BASS_LEAD + RING;
   const ev = resolutionEvents(current.res, current.tail).map(e => ({ ...e, t: e.t + delay, end: e.end === undefined ? undefined : e.end + delay }));
-  const labels = current.res.map((_, i) => ({ t: delay + i * step, fn: () => { stage(say("resolution")); markChord(i); } }));
-  current.tail.forEach((_, i) => labels.push({ t: delay + current.res.length * step + i * BASS_STEP, fn: () => { stage(say("tail")); markChord(current.res.length + i); } }));
-  labels.push({ t: delay + current.res.length * step + current.tail.length * BASS_STEP + 2, fn: () => { markChord(-1); stage(say("finished")); } });
+  const labels = current.res.map((_, i) => ({ t: delay + i * step, fn: () => markChord(i) }));
+  current.tail.forEach((_, i) => labels.push({ t: delay + current.res.length * step + i * BASS_STEP, fn: () => markChord(current.res.length + i) }));
+  labels.push({ t: delay + current.res.length * step + current.tail.length * BASS_STEP + 2, fn: () => markChord(-1) });
   play(ev, labels);
 }
 const fullName = i => shortName(i.type, i.inv) + " (" + longName(i.type, i.inv) + ")";
@@ -1103,6 +1214,7 @@ function submitInterval() {
     return;
   }
   const ok = simple(given) === current.semis, p = ok ? 1 : 0;
+  if (running === "survival") { survivalAnswer(ok, intervalName(current.size), intervalName(given)); return; }
   state = "answered"; asked++; points += p; correct += p;
   current.given = given; answers.push({ right: intervalName(current.size), wrote: intervalName(given), points: p });
   if (!test) countPractice(INTERVALS[current.semis - 1].id, ok);
@@ -1136,6 +1248,7 @@ function submitAnswer() {
     return;
   }
   const j = judge(current, given), test = running === "test", p = pointsFor(j);
+  if (running === "survival") { survivalAnswer(j.ok, shortName(current.type, current.inv), shortName(given.type, given.inv)); return; }
   state = "answered"; asked++; points += p; if (j.ok) correct++;
   current.given = given; answers.push({ right: shortName(current.type, current.inv), wrote: shortName(given.type, given.inv), points: p });
   if (!test) countPractice(current.type + ":" + current.inv, j.ok);
@@ -1158,19 +1271,25 @@ function submitAnswer() {
   $("again").hidden = test;
   $("resAgain").hidden = !after; $("resAgain").textContent = say(current.line ? "lineAgain" : "resAgain"); $("cmpRight").hidden = $("cmpMine").hidden = j.ok;
   finishAnswer();
-  if (after) playResolution(0.6); else { stopSound(); stage(say("finished")); }
+  if (after) playResolution(0.6); else stopSound();
 }
 function advance() { running === "test" && asked === testLength() ? showResults() : nextQuestion(); }
 function showResults() {
-  stopSound(); state = "idle";
-  $("total").textContent = say("total", num(points), testLength(), Math.round(100 * points / testLength()));
+  const survival = running === "survival";
+  stopSound(); stopSurvivalClock(); state = "idle";
+  $("resultTitle").textContent = say(survival ? "survivalResult" : "testResult"); $("newTest").textContent = say(survival ? "newSurvival" : "newTest");
+  $("total").textContent = survival ? say("survivalTotal", correct, say(strikes() >= SURVIVAL_STRIKES ? "strikesOut" : "timeUp")) : say("total", num(points), testLength(), Math.round(100 * points / testLength()));
+  const isBest = survival && saveBest(correct);
+  showTrophy("best", timerOn(), survival, isBest);
   const head = el("tr"); head.append(...["number", "rightAnswer", "yourAnswer", "points"].map(k => el("th", say(k))));
   $("resultTable").replaceChildren(head, ...answers.map((a, i) => {
     const tr = el("tr");
     tr.append(el("td", i + 1), el("td", a.right), el("td", a.wrote), el("td", num(a.points), a.points === 1 ? "good" : a.points ? "half" : "bad"));
     return tr;
   }));
-  show("results"); $("newTest").focus();
+  show("results");
+  if (survival) splashScore(correct);
+  if (!survival) $("newTest").focus();                       // a survival can end while typing: Enter must not start a new one
 }
 function showStats() {
   const ex = exercise(), get = id => practice[ex + "|" + id], head = el("tr"), cell = s => s ? say("cell", s.ok, s.n) : "";
@@ -1190,22 +1309,22 @@ function showStats() {
   }
   $("statTable").replaceChildren(head, ...rows);
 }
-function goHome() { if (ctx) stopSound(); state = "idle"; questionKind = null; showStats(); show("setup"); }
+function goHome() { stopSurvivalClock(); hideSplash(); if (ctx) stopSound(); state = "idle"; questionKind = null; modeChanged(); }
 /* The interval the user wrote, from the same first note and with the same extra octaves where the piano has room. */
 function playMyInterval() {
   const dir = current.second > current.first ? 1 : -1;
   let size = simple(current.given) + 12 * extraOctaves(current.size);
   while (size > 12 && (current.first + dir * size > HIGHEST || current.first + dir * size < LOWEST)) size -= 12;
   markChord(-1);
-  play(pairEvents(current.exercise, current.first, current.first + dir * size), [{ t: 0, fn: () => stage(say("mineInterval")) }]);
+  play(pairEvents(current.exercise, current.first, current.first + dir * size));
 }
-function playSingle(notes, label) { markChord(-1); play(bassThenChord(notes, 0), [{ t: 0, fn: () => stage(label) }]); }
+function playSingle(notes) { markChord(-1); play(bassThenChord(notes, 0)); }
 
 $("start").onclick = start;
 $("newTest").onclick = start;
 $("quit").onclick = $("back").onclick = goHome;
 $("reset").onclick = () => { practice = {}; show("setup"); };
-$("form").onsubmit = e => { e.preventDefault(); state === "answered" ? advance() : submitAnswer(); };
+$("form").onsubmit = e => { e.preventDefault(); if (state === "ended") return; state === "answered" ? advance() : submitAnswer(); };
 // Holding Enter down must not skip over the answer.
 $("answer").onkeydown = e => { if (e.key === "Enter" && e.repeat) e.preventDefault(); };
 $("answer").oninput = () => {
@@ -1214,10 +1333,10 @@ $("answer").oninput = () => {
   const r = parseAnswer(t);
   $("preview").textContent = !t.trim() ? "" : r ? say("readAs") + longName(r.type, r.inv) : say("notYet");
 };
-$("replay").onclick = () => { replays++; showReplay(); playQuestion(); $("answer").focus(); };
+$("replay").onclick = () => { if (state === "ended") return; replays++; showReplay(); playQuestion(); $("answer").focus(); };
 $("resAgain").onclick = () => { playResolution(0); $("answer").focus(); };
-$("cmpRight").onclick = () => { isChord() ? playSingle(current.notes, say("correctChord")) : (markChord(-1), play(pairEvents(current.exercise, current.first, current.second), [{ t: 0, fn: () => stage(say("correctInterval")) }])); $("answer").focus(); };
-$("cmpMine").onclick = () => { if (!isChord()) { playMyInterval(); $("answer").focus(); return; } playSingle(voiceOnBass(current.notes[0], current.given.type, current.given.inv), say("mineChord")); $("answer").focus(); };
+$("cmpRight").onclick = () => { isChord() ? playSingle(current.notes) : (markChord(-1), play(pairEvents(current.exercise, current.first, current.second))); $("answer").focus(); };
+$("cmpMine").onclick = () => { if (!isChord()) { playMyInterval(); $("answer").focus(); return; } playSingle(voiceOnBass(current.notes[0], current.given.type, current.given.inv)); $("answer").focus(); };
 document.querySelectorAll("input[name=mode], input[name=exercise]").forEach(r => { r.onchange = modeChanged; });
 document.querySelectorAll("#quick button").forEach(b => {
   b.onclick = () => {
